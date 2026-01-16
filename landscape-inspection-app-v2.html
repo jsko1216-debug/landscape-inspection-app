@@ -1,0 +1,2115 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>조경 관리카드 - 현장 점검 시스템</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary-green: #1b7d3d;
+            --primary-light: #2d9c4e;
+            --primary-lighter: #4ab86f;
+            --accent-success: #10b981;
+            --accent-warning: #f59e0b;
+            --accent-danger: #ef4444;
+            --bg-dark: #0f172a;
+            --text-primary: #1f2937;
+            --text-light: #6b7280;
+            --border-color: #e5e7eb;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f8fafb;
+            color: var(--text-primary);
+        }
+
+        /* 헤더 */
+        .header {
+            background: linear-gradient(135deg, var(--primary-green) 0%, var(--primary-light) 100%);
+            color: white;
+            padding: 1.5rem;
+            box-shadow: 0 4px 12px rgba(27, 125, 61, 0.15);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header-left {
+            flex: 1;
+        }
+
+        .header-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .admin-badge {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.3);
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-left: 0.5rem;
+        }
+
+        .user-menu {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .btn-logout {
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid white;
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+
+        .btn-logout:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .header-controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 0.75rem;
+            margin-top: 1rem;
+        }
+
+        @media (max-width: 768px) {
+            .header {
+                flex-direction: column;
+                gap: 1rem;
+            }
+            .header-controls {
+                grid-template-columns: 1fr;
+            }
+            .header-title {
+                font-size: 1.25rem;
+            }
+            .user-menu {
+                width: 100%;
+                justify-content: flex-end;
+            }
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+
+        .form-group label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            opacity: 0.9;
+        }
+
+        .form-group select,
+        .form-group input {
+            padding: 0.75rem;
+            border: none;
+            border-radius: 0.5rem;
+            font-size: 1rem;
+            font-weight: 500;
+        }
+
+        /* 메인 컨텐츠 */
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem 1rem;
+        }
+
+        /* 탭 네비게이션 */
+        .tab-nav {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 2rem;
+            border-bottom: 2px solid var(--border-color);
+            flex-wrap: wrap;
+        }
+
+        .tab-btn {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            background: none;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--text-light);
+            border-bottom: 3px solid transparent;
+            margin-bottom: -2px;
+            transition: all 0.3s ease;
+        }
+
+        .tab-btn.active {
+            color: var(--primary-green);
+            border-bottom-color: var(--primary-green);
+        }
+
+        .tab-btn:hover {
+            color: var(--primary-green);
+        }
+
+        .tab-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* PC 뷰: 대시보드 테이블 */
+        .dashboard-table {
+            display: none;
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 0.75rem;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        }
+
+        .dashboard-table.active {
+            display: table;
+        }
+
+        @media (max-width: 1024px) {
+            .dashboard-table {
+                display: none !important;
+            }
+        }
+
+        .dashboard-table thead {
+            background-color: var(--primary-green);
+            color: white;
+        }
+
+        .dashboard-table th {
+            padding: 1rem;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .dashboard-table td {
+            padding: 1rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .dashboard-table tbody tr:hover {
+            background-color: #f0fdf4;
+            cursor: pointer;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 0.4rem 0.8rem;
+            border-radius: 0.25rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .status-complete {
+            background-color: #d1fae5;
+            color: #065f46;
+        }
+
+        .status-pending {
+            background-color: #fef3c7;
+            color: #92400e;
+        }
+
+        .status-na {
+            background-color: #f3f4f6;
+            color: #6b7280;
+        }
+
+        /* 모바일 뷰: 카드 리스트 */
+        .form-view {
+            display: none;
+        }
+
+        .form-view.active {
+            display: block;
+        }
+
+        /* 아코디언 섹션 */
+        .accordion-section {
+            background: white;
+            border-radius: 0.75rem;
+            margin-bottom: 1rem;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+            border-left: 4px solid var(--primary-green);
+        }
+
+        .accordion-header {
+            padding: 1.25rem;
+            background: linear-gradient(90deg, rgba(27, 125, 61, 0.05) 0%, transparent 100%);
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 600;
+            font-size: 1.1rem;
+            user-select: none;
+            transition: all 0.3s ease;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .accordion-header:hover {
+            background: linear-gradient(90deg, rgba(27, 125, 61, 0.1) 0%, transparent 100%);
+        }
+
+        .accordion-toggle {
+            width: 28px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--primary-green);
+            color: white;
+            border-radius: 50%;
+            font-size: 1.2rem;
+            transition: transform 0.3s ease;
+        }
+
+        .accordion-header.open .accordion-toggle {
+            transform: rotate(180deg);
+        }
+
+        .accordion-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease;
+            padding: 0 1.25rem;
+        }
+
+        .accordion-content.open {
+            max-height: 2000px;
+            padding: 1.25rem;
+        }
+
+        /* 체크리스트 항목 */
+        .checklist-item {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 1rem 0;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .checklist-item:last-child {
+            border-bottom: none;
+        }
+
+        .checklist-label {
+            flex: 1;
+            font-weight: 500;
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+
+        .checklist-desc {
+            font-size: 0.85rem;
+            color: var(--text-light);
+        }
+
+        /* 토글 버튼 */
+        .toggle-group {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .toggle-btn {
+            padding: 0.6rem 1rem;
+            border: 2px solid var(--border-color);
+            background: white;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: all 0.2s ease;
+            flex: 1;
+            min-width: 80px;
+        }
+
+        .toggle-btn:hover {
+            border-color: var(--primary-light);
+        }
+
+        .toggle-btn.active {
+            background: var(--primary-green);
+            color: white;
+            border-color: var(--primary-green);
+        }
+
+        .toggle-btn.completed {
+            background: var(--accent-success);
+            color: white;
+            border-color: var(--accent-success);
+        }
+
+        .toggle-btn.pending {
+            background: var(--accent-warning);
+            color: white;
+            border-color: var(--accent-warning);
+        }
+
+        /* 특이사항 입력 */
+        .notes-section {
+            margin: 2rem 0;
+            padding: 1.5rem;
+            background: white;
+            border-radius: 0.75rem;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        }
+
+        .notes-section textarea {
+            width: 100%;
+            padding: 1rem;
+            border: 2px solid var(--border-color);
+            border-radius: 0.5rem;
+            font-size: 1rem;
+            font-family: inherit;
+            resize: vertical;
+            min-height: 120px;
+            transition: border-color 0.2s ease;
+        }
+
+        .notes-section textarea:focus {
+            outline: none;
+            border-color: var(--primary-green);
+        }
+
+        /* 이미지 업로드 */
+        .photo-section {
+            margin: 2rem 0;
+        }
+
+        .photo-group {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        @media (max-width: 768px) {
+            .photo-group {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        .photo-upload {
+            position: relative;
+            border: 2px dashed var(--primary-green);
+            border-radius: 0.75rem;
+            padding: 1rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: rgba(27, 125, 61, 0.02);
+        }
+
+        .photo-upload:hover {
+            background: rgba(27, 125, 61, 0.08);
+            border-color: var(--primary-light);
+        }
+
+        .photo-upload input[type="file"] {
+            display: none;
+        }
+
+        .photo-placeholder {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .photo-text {
+            font-size: 0.85rem;
+            color: var(--text-light);
+            font-weight: 500;
+        }
+
+        /* 서명 영역 */
+        .signature-section {
+            margin: 2rem 0;
+            padding: 1.5rem;
+            background: white;
+            border-radius: 0.75rem;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        }
+
+        .signature-canvas {
+            border: 2px solid var(--primary-green);
+            border-radius: 0.5rem;
+            cursor: crosshair;
+            background: white;
+            width: 100%;
+            max-width: 500px;
+            height: 150px;
+            display: block;
+            margin: 1rem 0;
+            touch-action: none;
+        }
+
+        .signature-buttons {
+            display: flex;
+            gap: 1rem;
+            justify-content: flex-end;
+            margin-top: 1rem;
+        }
+
+        /* 버튼 */
+        .btn {
+            padding: 0.875rem 1.75rem;
+            border: none;
+            border-radius: 0.5rem;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-primary {
+            background: var(--primary-green);
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: var(--primary-light);
+            box-shadow: 0 4px 12px rgba(27, 125, 61, 0.3);
+            transform: translateY(-2px);
+        }
+
+        .btn-secondary {
+            background: white;
+            color: var(--primary-green);
+            border: 2px solid var(--primary-green);
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: rgba(27, 125, 61, 0.05);
+        }
+
+        .btn-danger {
+            background: var(--accent-danger);
+            color: white;
+        }
+
+        .btn-danger:hover:not(:disabled) {
+            background: #dc2626;
+        }
+
+        .btn-info {
+            background: #3b82f6;
+            color: white;
+        }
+
+        .btn-info:hover:not(:disabled) {
+            background: #2563eb;
+        }
+
+        .btn-sm {
+            padding: 0.5rem 1rem;
+            font-size: 0.85rem;
+        }
+
+        .btn-block {
+            width: 100%;
+            justify-content: center;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* 날씨 아이콘 선택 */
+        .weather-icons {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .weather-icon-btn {
+            width: 48px;
+            height: 48px;
+            border: 2px solid var(--border-color);
+            background: white;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            font-size: 1.5rem;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .weather-icon-btn:hover {
+            border-color: var(--primary-green);
+            transform: scale(1.1);
+        }
+
+        .weather-icon-btn.active {
+            background: var(--primary-green);
+            border-color: var(--primary-green);
+        }
+
+        /* 액션 바 */
+        .action-bar {
+            display: flex;
+            gap: 1rem;
+            padding: 1.5rem;
+            background: white;
+            border-radius: 0.75rem;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+            margin: 2rem 0;
+            flex-wrap: wrap;
+        }
+
+        @media (max-width: 768px) {
+            .action-bar {
+                flex-direction: column;
+            }
+            .btn {
+                width: 100%;
+            }
+        }
+
+        /* 토스트 알림 */
+        .toast {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            background: var(--primary-green);
+            color: white;
+            padding: 1rem 1.5rem;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+            animation: slideIn 0.3s ease;
+            z-index: 1000;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .toast {
+                left: 1rem;
+                right: 1rem;
+                bottom: 1rem;
+            }
+        }
+
+        /* 모달 */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+            overflow-y: auto;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 0.75rem;
+            padding: 2rem;
+            max-width: 600px;
+            width: 90%;
+            box-shadow: 0 20px 25px rgba(0, 0, 0, 0.15);
+            animation: popIn 0.3s ease;
+            margin: auto;
+        }
+
+        @keyframes popIn {
+            from {
+                transform: scale(0.9);
+                opacity: 0;
+            }
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        /* 로그인 페이지 */
+        .login-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, var(--primary-green) 0%, var(--primary-light) 100%);
+            padding: 1rem;
+        }
+
+        .login-box {
+            background: white;
+            padding: 2.5rem;
+            border-radius: 1rem;
+            box-shadow: 0 20px 25px rgba(0, 0, 0, 0.15);
+            max-width: 400px;
+            width: 100%;
+        }
+
+        .login-box h1 {
+            text-align: center;
+            margin-bottom: 0.5rem;
+            color: var(--primary-green);
+            font-size: 1.75rem;
+        }
+
+        .login-box p {
+            text-align: center;
+            color: var(--text-light);
+            margin-bottom: 2rem;
+            font-size: 0.9rem;
+        }
+
+        .login-box .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .login-box input {
+            width: 100%;
+            padding: 0.875rem;
+            border: 2px solid var(--border-color);
+            border-radius: 0.5rem;
+            font-size: 1rem;
+        }
+
+        .login-box input:focus {
+            outline: none;
+            border-color: var(--primary-green);
+        }
+
+        .login-box .btn {
+            width: 100%;
+            justify-content: center;
+        }
+
+        /* 관리자 대시보드 */
+        .admin-dashboard {
+            display: none;
+        }
+
+        .admin-dashboard.active {
+            display: block;
+        }
+
+        .admin-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 0.75rem;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+            border-left: 4px solid var(--primary-green);
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            color: var(--text-light);
+            font-weight: 600;
+            text-transform: uppercase;
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: var(--primary-green);
+        }
+
+        .data-management {
+            background: white;
+            padding: 2rem;
+            border-radius: 0.75rem;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+            margin-bottom: 2rem;
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .data-table th {
+            background: var(--primary-green);
+            color: white;
+            padding: 1rem;
+            text-align: left;
+            font-weight: 600;
+        }
+
+        .data-table td {
+            padding: 1rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .data-table tbody tr:hover {
+            background: #f8fafb;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .action-buttons .btn-sm {
+            padding: 0.4rem 0.8rem;
+            font-size: 0.75rem;
+        }
+
+        /* 숨김 */
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <!-- 로그인 페이지 -->
+    <div id="loginPage" class="login-container active-page">
+        <div class="login-box">
+            <h1>📋 조경 관리카드</h1>
+            <p>현장 점검 시스템</p>
+            
+            <!-- 작업자 모드 -->
+            <div id="workerLoginSection">
+                <p style="text-align: center; color: var(--text-light); margin-bottom: 1rem; font-size: 0.9rem;">👷 작업자 모드</p>
+                <div class="form-group">
+                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">작업자명</label>
+                    <input type="text" id="workerNameInput" placeholder="작업자 이름 입력" maxlength="20">
+                </div>
+                <button class="btn btn-primary btn-block" onclick="loginAsWorker()">작업자 로그인</button>
+            </div>
+
+            <!-- 구분선 -->
+            <div style="margin: 1.5rem 0; display: flex; align-items: center; gap: 1rem;">
+                <div style="flex: 1; height: 1px; background: var(--border-color);"></div>
+                <span style="color: var(--text-light); font-size: 0.85rem;">또는</span>
+                <div style="flex: 1; height: 1px; background: var(--border-color);"></div>
+            </div>
+
+            <!-- 관리자 모드 -->
+            <div id="adminLoginSection">
+                <p style="text-align: center; color: var(--text-light); margin-bottom: 1rem; font-size: 0.9rem;">👨‍💼 관리자 모드 (4자리)</p>
+                <div class="form-group">
+                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">관리자 비밀번호</label>
+                    <input type="password" id="adminPasswordInput" placeholder="4자리 숫자" maxlength="4" inputmode="numeric">
+                </div>
+                <button class="btn btn-info btn-block" onclick="loginAsAdmin()">관리자 로그인</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 작업자 페이지 -->
+    <div id="workerPage" class="hidden">
+        <!-- 헤더 -->
+        <div class="header">
+            <div class="header-left">
+                <div class="header-title">
+                    📋 조경 관리카드
+                </div>
+                <div class="header-controls">
+                    <div class="form-group">
+                        <label for="siteSelect">현장명</label>
+                        <select id="siteSelect">
+                            <option value="">선택하기</option>
+                            <option value="site1">경복궁 조경 구간</option>
+                            <option value="site2">강남 오피스 정원</option>
+                            <option value="site3">인천항 녹지</option>
+                            <option value="site4">성수동 공원</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="dateInput">날짜</label>
+                        <input type="date" id="dateInput">
+                    </div>
+                    <div class="form-group">
+                        <label>날씨</label>
+                        <div class="weather-icons">
+                            <button class="weather-icon-btn" data-weather="sunny" title="맑음">☀️</button>
+                            <button class="weather-icon-btn" data-weather="cloudy" title="흐림">☁️</button>
+                            <button class="weather-icon-btn" data-weather="rainy" title="비">🌧️</button>
+                            <button class="weather-icon-btn" data-weather="snowy" title="눈">❄️</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="user-menu">
+                <span id="userGreeting" style="font-size: 0.95rem;"></span>
+                <button class="btn-logout" onclick="logout()">로그아웃</button>
+            </div>
+        </div>
+
+        <!-- 메인 콘텐츠 -->
+        <div class="container">
+            <div class="tab-nav">
+                <button class="tab-btn active" data-tab="dashboard">📊 대시보드</button>
+                <button class="tab-btn" data-tab="form">📝 현장 점검</button>
+            </div>
+
+            <!-- 대시보드 테이블 (PC) -->
+            <table class="dashboard-table active" id="dashboardTable">
+                <thead>
+                    <tr>
+                        <th>항목</th>
+                        <th>상위 분류</th>
+                        <th>상태</th>
+                        <th>날짜</th>
+                    </tr>
+                </thead>
+                <tbody id="dashboardBody">
+                </tbody>
+            </table>
+
+            <!-- 폼 뷰 (모바일) -->
+            <div class="form-view" id="formView">
+                <div id="accordionContainer"></div>
+
+                <!-- 특이사항 -->
+                <div class="notes-section">
+                    <label style="font-weight: 600; display: block; margin-bottom: 0.5rem;">특이사항 및 설명</label>
+                    <textarea id="notesTextarea" placeholder="작업 중 발견한 특이사항을 입력하세요."></textarea>
+                </div>
+
+                <!-- 사진 업로드 -->
+                <div class="photo-section">
+                    <h3 style="font-weight: 600; margin-bottom: 1rem;">📸 작업 사진</h3>
+                    <div class="photo-group">
+                        <div class="photo-upload" onclick="document.getElementById('beforePhoto').click();">
+                            <div class="photo-placeholder" id="beforePreview">📷</div>
+                            <div class="photo-text">작업 전</div>
+                            <input type="file" id="beforePhoto" accept="image/*" capture="environment">
+                        </div>
+                        <div class="photo-upload" onclick="document.getElementById('afterPhoto').click();">
+                            <div class="photo-placeholder" id="afterPreview">📷</div>
+                            <div class="photo-text">작업 후</div>
+                            <input type="file" id="afterPhoto" accept="image/*" capture="environment">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 서명 -->
+                <div class="signature-section">
+                    <label style="font-weight: 600; display: block; margin-bottom: 0.5rem;">✍️ 작업자 서명</label>
+                    <canvas id="signatureCanvas" class="signature-canvas"></canvas>
+                    <div class="signature-buttons">
+                        <button class="btn btn-secondary btn-sm" onclick="clearSignature()">지우기</button>
+                    </div>
+                </div>
+
+                <!-- 액션 바 -->
+                <div class="action-bar">
+                    <button class="btn btn-primary btn-block" onclick="submitForm()">✓ 저장 및 제출</button>
+                    <button class="btn btn-secondary btn-block" onclick="resetForm()">↻ 초기화</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 관리자 페이지 -->
+    <div id="adminPage" class="hidden">
+        <!-- 헤더 -->
+        <div class="header">
+            <div class="header-left">
+                <div class="header-title">
+                    📋 조경 관리카드
+                    <span class="admin-badge">👨‍💼 관리자</span>
+                </div>
+            </div>
+            <div class="user-menu">
+                <span id="adminGreeting" style="font-size: 0.95rem;"></span>
+                <button class="btn-logout" onclick="logout()">로그아웃</button>
+            </div>
+        </div>
+
+        <!-- 메인 콘텐츠 -->
+        <div class="container">
+            <div class="tab-nav">
+                <button class="tab-btn active" data-tab="admin-summary">📊 현황 요약</button>
+                <button class="tab-btn" data-tab="admin-manage">📋 데이터 관리</button>
+                <button class="tab-btn" data-tab="admin-export">💾 내보내기</button>
+                <button class="tab-btn" data-tab="admin-settings">⚙️ 설정</button>
+            </div>
+
+            <!-- 현황 요약 -->
+            <div id="adminSummary" class="admin-dashboard active">
+                <div class="admin-grid">
+                    <div class="stat-card">
+                        <div class="stat-label">총 현장</div>
+                        <div class="stat-value" id="totalSites">4</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">완료된 점검</div>
+                        <div class="stat-value" id="completedChecks">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">진행중인 점검</div>
+                        <div class="stat-value" id="pendingChecks">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">작업자 수</div>
+                        <div class="stat-value" id="totalWorkers">1</div>
+                    </div>
+                </div>
+
+                <div class="data-management">
+                    <h3 style="margin-bottom: 1.5rem; font-weight: 600; font-size: 1.1rem;">📅 최근 점검 기록</h3>
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>현장명</th>
+                                <th>작업자</th>
+                                <th>날짜</th>
+                                <th>완료율</th>
+                                <th>상태</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recentRecordsBody">
+                            <tr>
+                                <td colspan="5" style="text-align: center; padding: 2rem; color: var(--text-light);">데이터가 없습니다</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 데이터 관리 -->
+            <div id="adminManage" class="admin-dashboard">
+                <div class="data-management">
+                    <h3 style="margin-bottom: 1.5rem; font-weight: 600; font-size: 1.1rem;">📝 모든 점검 기록</h3>
+                    <div style="margin-bottom: 1rem; display: flex; gap: 1rem; flex-wrap: wrap;">
+                        <input type="text" id="searchInput" placeholder="현장명 또는 작업자 검색" style="flex: 1; padding: 0.75rem; border: 2px solid var(--border-color); border-radius: 0.5rem;">
+                        <button class="btn btn-secondary btn-sm" onclick="searchRecords()">🔍 검색</button>
+                        <button class="btn btn-secondary btn-sm" onclick="clearSearch()">초기화</button>
+                    </div>
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>현장명</th>
+                                <th>작업자</th>
+                                <th>날짜</th>
+                                <th>완료율</th>
+                                <th>액션</th>
+                            </tr>
+                        </thead>
+                        <tbody id="allRecordsBody">
+                            <tr>
+                                <td colspan="5" style="text-align: center; padding: 2rem; color: var(--text-light);">데이터가 없습니다</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 내보내기 -->
+            <div id="adminExport" class="admin-dashboard">
+                <div class="data-management">
+                    <h3 style="margin-bottom: 1.5rem; font-weight: 600; font-size: 1.1rem;">📊 데이터 내보내기</h3>
+                    
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
+                        <div style="padding: 1.5rem; border: 2px solid var(--border-color); border-radius: 0.75rem; text-align: center;">
+                            <div style="font-size: 2rem; margin-bottom: 0.5rem;">📄</div>
+                            <h4 style="font-weight: 600; margin-bottom: 0.5rem;">Excel 내보내기</h4>
+                            <p style="font-size: 0.9rem; color: var(--text-light); margin-bottom: 1rem;">모든 점검 데이터를 Excel로 다운로드</p>
+                            <button class="btn btn-primary btn-block" onclick="exportToExcel()">Excel 생성</button>
+                        </div>
+
+                        <div style="padding: 1.5rem; border: 2px solid var(--border-color); border-radius: 0.75rem; text-align: center;">
+                            <div style="font-size: 2rem; margin-bottom: 0.5rem;">📱</div>
+                            <h4 style="font-weight: 600; margin-bottom: 0.5rem;">카카오톡 메시지</h4>
+                            <p style="font-size: 0.9rem; color: var(--text-light); margin-bottom: 1rem;">일일 점검 현황 요약 메시지</p>
+                            <button class="btn btn-info btn-block" onclick="generateKakaoMessage()">메시지 생성</button>
+                        </div>
+
+                        <div style="padding: 1.5rem; border: 2px solid var(--border-color); border-radius: 0.75rem; text-align: center;">
+                            <div style="font-size: 2rem; margin-bottom: 0.5rem;">📋</div>
+                            <h4 style="font-weight: 600; margin-bottom: 0.5rem;">CSV 다운로드</h4>
+                            <p style="font-size: 0.9rem; color: var(--text-light); margin-bottom: 1rem;">CSV 형식으로 원본 데이터 다운로드</p>
+                            <button class="btn btn-secondary btn-block" onclick="exportToCSV()">CSV 생성</button>
+                        </div>
+                    </div>
+
+                    <div style="padding: 1.5rem; background: #f0fdf4; border-radius: 0.75rem; border-left: 4px solid var(--primary-green);">
+                        <p style="font-weight: 600; margin-bottom: 0.5rem;">💡 팁</p>
+                        <p style="font-size: 0.9rem; color: var(--text-light);">Excel 파일에는 자동 집계, 차트, 현황 분석이 포함됩니다.</p>
+                        <p style="font-size: 0.9rem; color: var(--text-light); margin-top: 0.5rem;">카카오톡 메시지는 복사하여 관리자 그룹채트에 붙여넣을 수 있습니다.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 설정 -->
+            <div id="adminSettings" class="admin-dashboard">
+                <div class="data-management">
+                    <h3 style="margin-bottom: 1.5rem; font-weight: 600; font-size: 1.1rem;">⚙️ 시스템 설정</h3>
+                    
+                    <div style="margin-bottom: 2rem; padding: 1.5rem; border: 2px solid var(--border-color); border-radius: 0.75rem;">
+                        <h4 style="font-weight: 600; margin-bottom: 1rem;">🔐 관리자 비밀번호</h4>
+                        <div style="display: flex; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap;">
+                            <input type="password" id="currentPassword" placeholder="현재 비밀번호 (4자리)" maxlength="4" inputmode="numeric" style="flex: 1; min-width: 150px; padding: 0.75rem; border: 2px solid var(--border-color); border-radius: 0.5rem;">
+                            <input type="password" id="newPassword" placeholder="새 비밀번호 (4자리)" maxlength="4" inputmode="numeric" style="flex: 1; min-width: 150px; padding: 0.75rem; border: 2px solid var(--border-color); border-radius: 0.5rem;">
+                            <button class="btn btn-primary btn-sm" onclick="changeAdminPassword()">변경</button>
+                        </div>
+                        <p style="font-size: 0.85rem; color: var(--text-light);">💡 4자리 숫자로 설정하세요 (예: 1234)</p>
+                    </div>
+
+                    <div style="margin-bottom: 2rem;">
+                        <h4 style="font-weight: 600; margin-bottom: 1rem;">현장 관리</h4>
+                        <div style="display: flex; gap: 1rem; margin-bottom: 1rem;">
+                            <input type="text" id="newSiteName" placeholder="새 현장명 입력" style="flex: 1; padding: 0.75rem; border: 2px solid var(--border-color); border-radius: 0.5rem;">
+                            <button class="btn btn-primary btn-sm" onclick="addNewSite()">➕ 추가</button>
+                        </div>
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>현장명</th>
+                                    <th>액션</th>
+                                </tr>
+                            </thead>
+                            <tbody id="sitesListBody">
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div>
+                        <h4 style="font-weight: 600; margin-bottom: 1rem;">데이터 관리</h4>
+                        <button class="btn btn-danger btn-block" onclick="clearAllData()" style="width: auto;">🗑️ 모든 데이터 삭제</button>
+                        <p style="margin-top: 0.5rem; font-size: 0.85rem; color: var(--accent-danger);">주의: 이 작업은 되돌릴 수 없습니다.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 상세 보기 모달 -->
+    <div class="modal" id="detailModal">
+        <div class="modal-content">
+            <h2 style="margin-bottom: 1.5rem; color: var(--primary-green);">📋 점검 상세 정보</h2>
+            <div id="detailContent"></div>
+            <button class="btn btn-secondary btn-block" style="margin-top: 1.5rem;" onclick="closeModal()">닫기</button>
+        </div>
+    </div>
+
+    <!-- 카카오톡 메시지 모달 -->
+    <div class="modal" id="kakaoModal">
+        <div class="modal-content">
+            <h2 style="margin-bottom: 1.5rem; color: var(--primary-green);">📱 카카오톡 메시지</h2>
+            <textarea id="kakaoMessageText" readonly style="width: 100%; padding: 1rem; border: 2px solid var(--border-color); border-radius: 0.5rem; min-height: 200px; font-family: monospace;"></textarea>
+            <div style="display: flex; gap: 1rem; margin-top: 1rem;">
+                <button class="btn btn-primary btn-block" onclick="copyToClipboard()">📋 복사</button>
+                <button class="btn btn-secondary btn-block" onclick="closeModal()">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 성공 모달 -->
+    <div class="modal" id="successModal">
+        <div class="modal-content">
+            <h2 style="margin-bottom: 1rem; color: var(--primary-green);">✓ 완료</h2>
+            <p id="successMessage" style="margin-bottom: 1.5rem; color: var(--text-light);"></p>
+            <button class="btn btn-primary btn-block" onclick="closeModal()">확인</button>
+        </div>
+    </div>
+
+    <script>
+        // ============ 데이터 및 상태 관리 ============
+        let currentUser = null;
+        let isAdmin = false;
+        let allRecords = [];
+        let sites = ['경복궁 조경 구간', '강남 오피스 정원', '인천항 녹지', '성수동 공원'];
+
+        const checklistData = {
+            tree_management: [
+                { id: 't1', name: '수목 전정', desc: '고사목 제거 및 형태 관리' },
+                { id: 't2', name: '제초 작업', desc: '잡초 제거 및 정리' },
+                { id: 't3', name: '병해충 방제', desc: '약제 살포 및 진단' },
+                { id: 't4', name: '시비 작업', desc: '비료 시용' },
+            ],
+            grass_management: [
+                { id: 'g1', name: '잔디 예초', desc: '절단 높이 3-5cm 유지' },
+                { id: 'g2', name: '잔디 시비', desc: '계절별 시비' },
+                { id: 'g3', name: '잔디 살충', desc: '해충 관리' },
+                { id: 'g4', name: '산소 주입', desc: '에어레이션 작업' },
+            ],
+            facility_inspection: [
+                { id: 'f1', name: '난간 안전 점검', desc: '파손 및 부식 확인' },
+                { id: 'f2', name: '포장 상태 확인', desc: '균열 및 들뜸 체크' },
+                { id: 'f3', name: '배수 상태 확인', desc: '막힘 및 배수 확인' },
+                { id: 'f4', name: '조명 점검', desc: '등기구 정상 작동 확인' },
+            ]
+        };
+
+        const categoryNames = {
+            tree_management: '🌳 수목 관리',
+            grass_management: '🌾 잔디 관리',
+            facility_inspection: '🏗️ 시설물 점검'
+        };
+
+        let formState = {
+            site: '',
+            date: new Date().toISOString().split('T')[0],
+            weather: '',
+            checklist: {},
+            notes: '',
+            photos: { before: null, after: null },
+            signature: null,
+            worker: ''
+        };
+
+        // ============ 초기화 ============
+        document.addEventListener('DOMContentLoaded', function() {
+            loadDataFromStorage();
+            setupLoginPage();
+        });
+
+        function setupLoginPage() {
+            document.getElementById('workerNameInput').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') loginAsWorker();
+            });
+            document.getElementById('adminPasswordInput').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') loginAsAdmin();
+            });
+        }
+
+        // ============ 로그인/로그아웃 ============
+        function loginAsWorker() {
+            const workerName = document.getElementById('workerNameInput').value.trim();
+
+            if (!workerName) {
+                showToast('작업자명을 입력하세요.');
+                return;
+            }
+
+            currentUser = workerName;
+            isAdmin = false;
+            showWorkerPage();
+            document.getElementById('workerNameInput').value = '';
+        }
+
+        function loginAsAdmin() {
+            const password = document.getElementById('adminPasswordInput').value.trim();
+            const storedPassword = localStorage.getItem('admin_password') || '1234'; // 기본값: 1234
+
+            if (!password) {
+                showToast('비밀번호를 입력하세요.');
+                return;
+            }
+
+            if (password !== storedPassword) {
+                showToast('비밀번호가 올바르지 않습니다.');
+                document.getElementById('adminPasswordInput').value = '';
+                return;
+            }
+
+            currentUser = 'Admin';
+            isAdmin = true;
+            showAdminPage();
+            document.getElementById('adminPasswordInput').value = '';
+        }
+
+        function logout() {
+            if (confirm('로그아웃하시겠습니까?')) {
+                currentUser = null;
+                isAdmin = false;
+                document.getElementById('loginPage').classList.add('active-page');
+                document.getElementById('workerPage').classList.add('hidden');
+                document.getElementById('adminPage').classList.add('hidden');
+                document.getElementById('workerNameInput').value = '';
+                document.getElementById('adminPasswordInput').value = '';
+                showToast('로그아웃되었습니다.');
+            }
+        }
+
+        function showWorkerPage() {
+            document.getElementById('loginPage').classList.remove('active-page');
+            document.getElementById('workerPage').classList.remove('hidden');
+            document.getElementById('adminPage').classList.add('hidden');
+            document.getElementById('userGreeting').textContent = `${currentUser}님 환영합니다.`;
+            
+            initializeWorkerForm();
+            setupWorkerEventListeners();
+            updateDashboard();
+        }
+
+        function showAdminPage() {
+            document.getElementById('loginPage').classList.remove('active-page');
+            document.getElementById('workerPage').classList.add('hidden');
+            document.getElementById('adminPage').classList.remove('hidden');
+            document.getElementById('adminGreeting').textContent = `${currentUser}님 환영합니다.`;
+            
+            setupAdminPage();
+            updateAdminDashboard();
+        }
+
+        // ============ 작업자 페이지 ============
+        function initializeWorkerForm() {
+            const container = document.getElementById('accordionContainer');
+            if (container.children.length > 0) return; // 이미 초기화됨
+
+            Object.entries(checklistData).forEach(([category, items]) => {
+                formState.checklist[category] = {};
+                items.forEach(item => {
+                    formState.checklist[category][item.id] = 'pending';
+                });
+
+                const html = `
+                    <div class="accordion-section">
+                        <div class="accordion-header" onclick="toggleAccordion(this)">
+                            <span>${categoryNames[category]}</span>
+                            <div class="accordion-toggle">▼</div>
+                        </div>
+                        <div class="accordion-content">
+                            ${items.map(item => `
+                                <div class="checklist-item">
+                                    <div class="checklist-label">
+                                        <span>${item.name}</span>
+                                        <span class="checklist-desc">${item.desc}</span>
+                                    </div>
+                                    <div class="toggle-group">
+                                        <button class="toggle-btn" onclick="updateStatus('${category}', '${item.id}', 'completed')" data-category="${category}" data-item="${item.id}" data-status="completed">
+                                            ✓ 완료
+                                        </button>
+                                        <button class="toggle-btn pending" onclick="updateStatus('${category}', '${item.id}', 'pending')" data-category="${category}" data-item="${item.id}" data-status="pending">
+                                            진행중
+                                        </button>
+                                        <button class="toggle-btn" onclick="updateStatus('${category}', '${item.id}', 'na')" data-category="${category}" data-item="${item.id}" data-status="na">
+                                            해당없음
+                                        </button>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+                container.insertAdjacentHTML('beforeend', html);
+            });
+
+            updateToggleButtons();
+        }
+
+        function setupWorkerEventListeners() {
+            // 헤더 컨트롤
+            document.getElementById('dateInput').value = formState.date;
+            document.getElementById('dateInput').addEventListener('change', (e) => {
+                formState.date = e.target.value;
+            });
+
+            document.getElementById('siteSelect').addEventListener('change', (e) => {
+                formState.site = e.target.value;
+            });
+
+            document.querySelectorAll('.weather-icon-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.weather-icon-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    formState.weather = btn.dataset.weather;
+                });
+            });
+
+            // 탭 전환
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    const tabName = btn.dataset.tab;
+                    document.getElementById('dashboardTable').classList.toggle('active', tabName === 'dashboard');
+                    document.getElementById('formView').classList.toggle('active', tabName === 'form');
+                });
+            });
+
+            // 사진
+            document.getElementById('beforePhoto').addEventListener('change', (e) => {
+                handlePhotoUpload(e, 'before');
+            });
+            document.getElementById('afterPhoto').addEventListener('change', (e) => {
+                handlePhotoUpload(e, 'after');
+            });
+
+            // 특이사항
+            document.getElementById('notesTextarea').addEventListener('input', (e) => {
+                formState.notes = e.target.value;
+            });
+
+            // 서명
+            initializeSignature();
+        }
+
+        function handlePhotoUpload(event, type) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                formState.photos[type] = e.target.result;
+                const previewId = type === 'before' ? 'beforePreview' : 'afterPreview';
+                const preview = document.getElementById(previewId);
+                preview.innerHTML = `<img src="${e.target.result}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 0.5rem;">`;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function initializeSignature() {
+            const canvas = document.getElementById('signatureCanvas');
+            const ctx = canvas.getContext('2d');
+            let isDrawing = false;
+
+            canvas.width = canvas.offsetWidth * window.devicePixelRatio;
+            canvas.height = canvas.offsetHeight * window.devicePixelRatio;
+            ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+
+            function getCoords(e) {
+                const rect = canvas.getBoundingClientRect();
+                if (e.touches) {
+                    return {
+                        x: e.touches[0].clientX - rect.left,
+                        y: e.touches[0].clientY - rect.top
+                    };
+                }
+                return {
+                    x: e.clientX - rect.left,
+                    y: e.clientY - rect.top
+                };
+            }
+
+            ['mousedown', 'touchstart'].forEach(eventType => {
+                canvas.addEventListener(eventType, (e) => {
+                    isDrawing = true;
+                    const { x, y } = getCoords(e);
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                });
+            });
+
+            ['mousemove', 'touchmove'].forEach(eventType => {
+                canvas.addEventListener(eventType, (e) => {
+                    if (!isDrawing) return;
+                    e.preventDefault();
+                    const { x, y } = getCoords(e);
+                    ctx.lineTo(x, y);
+                    ctx.lineWidth = 2;
+                    ctx.lineCap = 'round';
+                    ctx.strokeStyle = '#1b7d3d';
+                    ctx.stroke();
+                });
+            });
+
+            ['mouseup', 'touchend'].forEach(eventType => {
+                canvas.addEventListener(eventType, () => {
+                    isDrawing = false;
+                    formState.signature = canvas.toDataURL();
+                });
+            });
+        }
+
+        function toggleAccordion(header) {
+            const isOpen = header.classList.contains('open');
+            if (!isOpen) {
+                header.classList.add('open');
+                header.nextElementSibling.classList.add('open');
+            } else {
+                header.classList.remove('open');
+                header.nextElementSibling.classList.remove('open');
+            }
+        }
+
+        function updateStatus(category, itemId, status) {
+            formState.checklist[category][itemId] = status;
+            updateToggleButtons();
+            updateDashboard();
+        }
+
+        function updateToggleButtons() {
+            document.querySelectorAll('.toggle-btn').forEach(btn => {
+                const category = btn.dataset.category;
+                const item = btn.dataset.item;
+                const status = btn.dataset.status;
+                const currentStatus = formState.checklist[category]?.[item];
+
+                btn.classList.remove('active', 'completed', 'pending');
+                if (status === currentStatus) {
+                    btn.classList.add(status === 'completed' ? 'completed' : status === 'pending' ? 'pending' : 'active');
+                }
+            });
+        }
+
+        function updateDashboard() {
+            const tbody = document.getElementById('dashboardBody');
+            tbody.innerHTML = '';
+
+            Object.entries(checklistData).forEach(([category, items]) => {
+                items.forEach(item => {
+                    const status = formState.checklist[category][item.id];
+                    let statusBadge = '';
+
+                    if (status === 'completed') {
+                        statusBadge = '<span class="status-badge status-complete">완료</span>';
+                    } else if (status === 'pending') {
+                        statusBadge = '<span class="status-badge status-pending">진행중</span>';
+                    } else {
+                        statusBadge = '<span class="status-badge status-na">해당없음</span>';
+                    }
+
+                    const row = `
+                        <tr>
+                            <td><strong>${item.name}</strong></td>
+                            <td>${categoryNames[category]}</td>
+                            <td>${statusBadge}</td>
+                            <td>${formState.date || '-'}</td>
+                        </tr>
+                    `;
+                    tbody.insertAdjacentHTML('beforeend', row);
+                });
+            });
+        }
+
+        function clearSignature() {
+            const canvas = document.getElementById('signatureCanvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            formState.signature = null;
+        }
+
+        function submitForm() {
+            if (!formState.site) {
+                showToast('현장명을 선택해주세요.');
+                return;
+            }
+
+            formState.worker = currentUser;
+
+            // 데이터 저장
+            const record = JSON.parse(JSON.stringify(formState));
+            allRecords.push(record);
+            saveDataToStorage();
+
+            // UI 갱신
+            updateAdminDashboard();
+
+            // 성공 메시지
+            document.getElementById('successMessage').textContent = '현장 점검이 정상적으로 저장되었습니다.';
+            document.getElementById('successModal').classList.add('active');
+            showToast('✓ 점검 데이터가 저장되었습니다!');
+
+            resetForm();
+        }
+
+        function resetForm() {
+            if (confirm('작성 내용을 모두 초기화하시겠습니까?')) {
+                formState = {
+                    site: formState.site,
+                    date: new Date().toISOString().split('T')[0],
+                    weather: '',
+                    checklist: {},
+                    notes: '',
+                    photos: { before: null, after: null },
+                    signature: null,
+                    worker: currentUser
+                };
+
+                Object.entries(checklistData).forEach(([category, items]) => {
+                    formState.checklist[category] = {};
+                    items.forEach(item => {
+                        formState.checklist[category][item.id] = 'pending';
+                    });
+                });
+
+                document.getElementById('notesTextarea').value = '';
+                document.getElementById('beforePreview').innerHTML = '📷';
+                document.getElementById('afterPreview').innerHTML = '📷';
+                document.querySelectorAll('.weather-icon-btn').forEach(b => b.classList.remove('active'));
+                clearSignature();
+                updateToggleButtons();
+                updateDashboard();
+                showToast('초기화되었습니다.');
+            }
+        }
+
+        // ============ 관리자 페이지 ============
+        function setupAdminPage() {
+            document.querySelectorAll('#adminPage .tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('#adminPage .tab-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+
+                    document.getElementById('adminSummary').classList.remove('active');
+                    document.getElementById('adminManage').classList.remove('active');
+                    document.getElementById('adminExport').classList.remove('active');
+                    document.getElementById('adminSettings').classList.remove('active');
+
+                    const tabName = btn.dataset.tab;
+                    if (tabName === 'admin-summary') {
+                        document.getElementById('adminSummary').classList.add('active');
+                    } else if (tabName === 'admin-manage') {
+                        document.getElementById('adminManage').classList.add('active');
+                    } else if (tabName === 'admin-export') {
+                        document.getElementById('adminExport').classList.add('active');
+                    } else if (tabName === 'admin-settings') {
+                        document.getElementById('adminSettings').classList.add('active');
+                        loadSitesForSettings();
+                    }
+                });
+            });
+        }
+
+        function updateAdminDashboard() {
+            // 통계 업데이트
+            document.getElementById('totalSites').textContent = sites.length;
+            document.getElementById('totalWorkers').textContent = new Set(allRecords.map(r => r.worker)).size || 1;
+
+            const completed = allRecords.reduce((sum, record) => {
+                return sum + Object.values(record.checklist).reduce((catSum, cat) => {
+                    return catSum + Object.values(cat).filter(s => s === 'completed').length;
+                }, 0);
+            }, 0);
+
+            const pending = allRecords.reduce((sum, record) => {
+                return sum + Object.values(record.checklist).reduce((catSum, cat) => {
+                    return catSum + Object.values(cat).filter(s => s === 'pending').length;
+                }, 0);
+            }, 0);
+
+            document.getElementById('completedChecks').textContent = completed;
+            document.getElementById('pendingChecks').textContent = pending;
+
+            // 최근 기록
+            updateRecentRecords();
+            updateAllRecords();
+        }
+
+        function updateRecentRecords() {
+            const tbody = document.getElementById('recentRecordsBody');
+            tbody.innerHTML = '';
+
+            const recent = allRecords.slice(-5).reverse();
+
+            if (recent.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 2rem; color: var(--text-light);">데이터가 없습니다</td></tr>';
+                return;
+            }
+
+            recent.forEach(record => {
+                const total = Object.values(record.checklist).reduce((sum, cat) => sum + Object.values(cat).length, 0);
+                const completed = Object.values(record.checklist).reduce((sum, cat) => {
+                    return sum + Object.values(cat).filter(s => s === 'completed').length;
+                }, 0);
+                const completionRate = Math.round((completed / total) * 100);
+
+                const row = `
+                    <tr>
+                        <td>${record.site}</td>
+                        <td>${record.worker}</td>
+                        <td>${record.date}</td>
+                        <td>${completionRate}%</td>
+                        <td><button class="btn btn-sm btn-secondary" onclick="showRecordDetail(${allRecords.indexOf(record)})">보기</button></td>
+                    </tr>
+                `;
+                tbody.insertAdjacentHTML('beforeend', row);
+            });
+        }
+
+        function updateAllRecords() {
+            const tbody = document.getElementById('allRecordsBody');
+            tbody.innerHTML = '';
+
+            if (allRecords.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 2rem; color: var(--text-light);">데이터가 없습니다</td></tr>';
+                return;
+            }
+
+            allRecords.reverse().forEach((record, index) => {
+                const reverseIndex = allRecords.length - index - 1;
+                const total = Object.values(record.checklist).reduce((sum, cat) => sum + Object.values(cat).length, 0);
+                const completed = Object.values(record.checklist).reduce((sum, cat) => {
+                    return sum + Object.values(cat).filter(s => s === 'completed').length;
+                }, 0);
+                const completionRate = Math.round((completed / total) * 100);
+
+                const row = `
+                    <tr>
+                        <td>${record.site}</td>
+                        <td>${record.worker}</td>
+                        <td>${record.date}</td>
+                        <td>${completionRate}%</td>
+                        <td>
+                            <div class="action-buttons">
+                                <button class="btn btn-sm btn-secondary" onclick="showRecordDetail(${reverseIndex})">보기</button>
+                                <button class="btn btn-sm btn-danger" onclick="deleteRecord(${reverseIndex})">삭제</button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                tbody.insertAdjacentHTML('beforeend', row);
+            });
+        }
+
+        function showRecordDetail(index) {
+            const record = allRecords[index];
+            if (!record) return;
+
+            const total = Object.values(record.checklist).reduce((sum, cat) => sum + Object.values(cat).length, 0);
+            const completed = Object.values(record.checklist).reduce((sum, cat) => {
+                return sum + Object.values(cat).filter(s => s === 'completed').length;
+            }, 0);
+
+            let detailHTML = `
+                <div>
+                    <p><strong>현장명:</strong> ${record.site}</p>
+                    <p><strong>작업자:</strong> ${record.worker}</p>
+                    <p><strong>날짜:</strong> ${record.date}</p>
+                    <p><strong>날씨:</strong> ${record.weather || '-'}</p>
+                    <p><strong>완료율:</strong> ${Math.round((completed / total) * 100)}% (${completed}/${total})</p>
+                    <p><strong>특이사항:</strong></p>
+                    <p style="padding: 0.75rem; background: #f8fafb; border-radius: 0.5rem; margin-top: 0.5rem;">${record.notes || '없음'}</p>
+            `;
+
+            // 체크리스트 상태
+            detailHTML += `<p style="margin-top: 1rem;"><strong>체크리스트:</strong></p>`;
+            detailHTML += `<div style="margin-top: 0.5rem; max-height: 300px; overflow-y: auto;">`;
+
+            Object.entries(record.checklist).forEach(([category, items]) => {
+                detailHTML += `<div style="margin-bottom: 0.75rem;"><strong>${categoryNames[category]}</strong><br>`;
+                Object.entries(items).forEach(([itemId, status]) => {
+                    const itemName = Object.values(checklistData[category]).find(i => i.id === itemId)?.name || itemId;
+                    const statusText = status === 'completed' ? '✓ 완료' : status === 'pending' ? '진행중' : '해당없음';
+                    detailHTML += `<span style="display: inline-block; margin-right: 0.5rem; padding: 0.25rem 0.5rem; background: #f0fdf4; border-radius: 0.25rem; font-size: 0.85rem;">${itemName}: ${statusText}</span>`;
+                });
+                detailHTML += `</div>`;
+            });
+
+            detailHTML += `</div>`;
+
+            document.getElementById('detailContent').innerHTML = detailHTML;
+            document.getElementById('detailModal').classList.add('active');
+        }
+
+        function deleteRecord(index) {
+            if (confirm('이 기록을 삭제하시겠습니까?')) {
+                allRecords.splice(index, 1);
+                saveDataToStorage();
+                updateAdminDashboard();
+                showToast('기록이 삭제되었습니다.');
+            }
+        }
+
+        function searchRecords() {
+            const query = document.getElementById('searchInput').value.toLowerCase();
+            const tbody = document.getElementById('allRecordsBody');
+            tbody.innerHTML = '';
+
+            const filtered = allRecords.filter(record => 
+                record.site.toLowerCase().includes(query) || 
+                record.worker.toLowerCase().includes(query)
+            );
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 2rem; color: var(--text-light);">검색 결과가 없습니다</td></tr>';
+                return;
+            }
+
+            filtered.reverse().forEach((record, index) => {
+                const reverseIndex = allRecords.indexOf(record);
+                const total = Object.values(record.checklist).reduce((sum, cat) => sum + Object.values(cat).length, 0);
+                const completed = Object.values(record.checklist).reduce((sum, cat) => {
+                    return sum + Object.values(cat).filter(s => s === 'completed').length;
+                }, 0);
+                const completionRate = Math.round((completed / total) * 100);
+
+                const row = `
+                    <tr>
+                        <td>${record.site}</td>
+                        <td>${record.worker}</td>
+                        <td>${record.date}</td>
+                        <td>${completionRate}%</td>
+                        <td>
+                            <div class="action-buttons">
+                                <button class="btn btn-sm btn-secondary" onclick="showRecordDetail(${reverseIndex})">보기</button>
+                                <button class="btn btn-sm btn-danger" onclick="deleteRecord(${reverseIndex})">삭제</button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                tbody.insertAdjacentHTML('beforeend', row);
+            });
+        }
+
+        function clearSearch() {
+            document.getElementById('searchInput').value = '';
+            updateAllRecords();
+        }
+
+        // ============ 내보내기 기능 ============
+        function exportToExcel() {
+            if (allRecords.length === 0) {
+                showToast('내보낼 데이터가 없습니다.');
+                return;
+            }
+
+            const wb = XLSX.utils.book_new();
+
+            // 시트 1: 요약
+            const summaryData = [
+                ['조경 현장 점검 보고서'],
+                ['작성일', new Date().toLocaleDateString('ko-KR')],
+                [''],
+                ['현장별 완료율'],
+            ];
+
+            const siteStats = {};
+            allRecords.forEach(record => {
+                if (!siteStats[record.site]) {
+                    siteStats[record.site] = { total: 0, completed: 0, count: 0 };
+                }
+                siteStats[record.site].count++;
+                Object.values(record.checklist).forEach(cat => {
+                    Object.values(cat).forEach(status => {
+                        siteStats[record.site].total++;
+                        if (status === 'completed') {
+                            siteStats[record.site].completed++;
+                        }
+                    });
+                });
+            });
+
+            Object.entries(siteStats).forEach(([site, stats]) => {
+                const rate = Math.round((stats.completed / stats.total) * 100);
+                summaryData.push([site, stats.completed, stats.total, rate + '%']);
+            });
+
+            const ws1 = XLSX.utils.aoa_to_sheet(summaryData);
+            ws1['!cols'] = [{ wch: 20 }, { wch: 15 }, { wch: 15 }, { wch: 15 }];
+            XLSX.utils.book_append_sheet(wb, ws1, '요약');
+
+            // 시트 2: 상세 데이터
+            const detailData = [
+                ['현장명', '작업자', '날짜', '날씨', '완료율', '특이사항']
+            ];
+
+            allRecords.forEach(record => {
+                const total = Object.values(record.checklist).reduce((sum, cat) => sum + Object.values(cat).length, 0);
+                const completed = Object.values(record.checklist).reduce((sum, cat) => {
+                    return sum + Object.values(cat).filter(s => s === 'completed').length;
+                }, 0);
+                const rate = Math.round((completed / total) * 100);
+                detailData.push([
+                    record.site,
+                    record.worker,
+                    record.date,
+                    record.weather || '-',
+                    rate + '%',
+                    record.notes.substring(0, 50) || '-'
+                ]);
+            });
+
+            const ws2 = XLSX.utils.aoa_to_sheet(detailData);
+            ws2['!cols'] = [{ wch: 20 }, { wch: 15 }, { wch: 12 }, { wch: 10 }, { wch: 12 }, { wch: 30 }];
+            XLSX.utils.book_append_sheet(wb, ws2, '상세');
+
+            // 파일 다운로드
+            XLSX.writeFile(wb, `조경점검_${new Date().toISOString().split('T')[0]}.xlsx`);
+            showToast('✓ Excel 파일이 다운로드되었습니다.');
+        }
+
+        function exportToCSV() {
+            if (allRecords.length === 0) {
+                showToast('내보낼 데이터가 없습니다.');
+                return;
+            }
+
+            const data = [['현장명', '작업자', '날짜', '날씨', '완료율', '특이사항']];
+
+            allRecords.forEach(record => {
+                const total = Object.values(record.checklist).reduce((sum, cat) => sum + Object.values(cat).length, 0);
+                const completed = Object.values(record.checklist).reduce((sum, cat) => {
+                    return sum + Object.values(cat).filter(s => s === 'completed').length;
+                }, 0);
+                const rate = Math.round((completed / total) * 100);
+                data.push([
+                    record.site,
+                    record.worker,
+                    record.date,
+                    record.weather || '-',
+                    rate + '%',
+                    `"${record.notes}"`
+                ]);
+            });
+
+            const csv = data.map(row => row.join(',')).join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+            link.setAttribute('href', url);
+            link.setAttribute('download', `조경점검_${new Date().toISOString().split('T')[0]}.csv`);
+            link.click();
+            showToast('✓ CSV 파일이 다운로드되었습니다.');
+        }
+
+        function generateKakaoMessage() {
+            if (allRecords.length === 0) {
+                showToast('메시지 생성할 데이터가 없습니다.');
+                return;
+            }
+
+            const today = new Date().toISOString().split('T')[0];
+            const todayRecords = allRecords.filter(r => r.date === today);
+
+            let message = `📋 조경 점검 일일 보고서\n`;
+            message += `📅 ${new Date().toLocaleDateString('ko-KR')}\n`;
+            message += `━━━━━━━━━━━━━━━━━━━━━━\n\n`;
+
+            if (todayRecords.length === 0) {
+                message += `📊 오늘의 점검 현황\n`;
+                message += `• 점검 건수: 0건\n`;
+            } else {
+                const siteStats = {};
+                todayRecords.forEach(record => {
+                    if (!siteStats[record.site]) {
+                        siteStats[record.site] = { total: 0, completed: 0 };
+                    }
+                    Object.values(record.checklist).forEach(cat => {
+                        Object.values(cat).forEach(status => {
+                            siteStats[record.site].total++;
+                            if (status === 'completed') {
+                                siteStats[record.site].completed++;
+                            }
+                        });
+                    });
+                });
+
+                message += `📊 현장별 점검 현황\n`;
+                Object.entries(siteStats).forEach(([site, stats]) => {
+                    const rate = Math.round((stats.completed / stats.total) * 100);
+                    const bar = '█'.repeat(Math.floor(rate / 10)) + '░'.repeat(10 - Math.floor(rate / 10));
+                    message += `• ${site}\n  ${bar} ${rate}% (${stats.completed}/${stats.total})\n`;
+                });
+
+                message += `\n👷 작업자별 현황\n`;
+                const workerStats = {};
+                todayRecords.forEach(record => {
+                    if (!workerStats[record.worker]) {
+                        workerStats[record.worker] = 0;
+                    }
+                    workerStats[record.worker]++;
+                });
+
+                Object.entries(workerStats).forEach(([worker, count]) => {
+                    message += `• ${worker}: ${count}건\n`;
+                });
+
+                const totalCompleted = Object.values(siteStats).reduce((sum, s) => sum + s.completed, 0);
+                const totalCount = Object.values(siteStats).reduce((sum, s) => sum + s.total, 0);
+                message += `\n📈 종합 현황\n`;
+                message += `• 총 점검항목: ${totalCount}개\n`;
+                message += `• 완료: ${totalCompleted}개 (${Math.round((totalCompleted / totalCount) * 100)}%)\n`;
+            }
+
+            message += `\n━━━━━━━━━━━━━━━━━━━━━━\n`;
+            message += `✓ 자동 생성됨 (LandscapeCheckPro)\n`;
+
+            document.getElementById('kakaoMessageText').value = message;
+            document.getElementById('kakaoModal').classList.add('active');
+        }
+
+        function copyToClipboard() {
+            const text = document.getElementById('kakaoMessageText');
+            text.select();
+            document.execCommand('copy');
+            showToast('✓ 복사되었습니다!');
+        }
+
+        // ============ 설정 ============
+        function changeAdminPassword() {
+            const currentPassword = document.getElementById('currentPassword').value.trim();
+            const newPassword = document.getElementById('newPassword').value.trim();
+            const storedPassword = localStorage.getItem('admin_password') || '1234';
+
+            if (!currentPassword || !newPassword) {
+                showToast('비밀번호를 입력하세요.');
+                return;
+            }
+
+            if (currentPassword.length !== 4 || newPassword.length !== 4) {
+                showToast('비밀번호는 4자리여야 합니다.');
+                return;
+            }
+
+            if (currentPassword !== storedPassword) {
+                showToast('현재 비밀번호가 올바르지 않습니다.');
+                return;
+            }
+
+            if (currentPassword === newPassword) {
+                showToast('새 비밀번호가 기존과 동일합니다.');
+                return;
+            }
+
+            // 비밀번호 변경
+            localStorage.setItem('admin_password', newPassword);
+            document.getElementById('currentPassword').value = '';
+            document.getElementById('newPassword').value = '';
+            showToast('✓ 관리자 비밀번호가 변경되었습니다.');
+        }
+
+        function loadSitesForSettings() {
+            const tbody = document.getElementById('sitesListBody');
+            tbody.innerHTML = '';
+
+            sites.forEach((site, index) => {
+                const row = `
+                    <tr>
+                        <td>${site}</td>
+                        <td>
+                            <button class="btn btn-sm btn-danger" onclick="removeSite(${index})">삭제</button>
+                        </td>
+                    </tr>
+                `;
+                tbody.insertAdjacentHTML('beforeend', row);
+            });
+        }
+
+        function addNewSite() {
+            const name = document.getElementById('newSiteName').value.trim();
+            if (!name) {
+                showToast('현장명을 입력하세요.');
+                return;
+            }
+
+            if (sites.includes(name)) {
+                showToast('이미 존재하는 현장입니다.');
+                return;
+            }
+
+            sites.push(name);
+            document.getElementById('newSiteName').value = '';
+
+            // 드롭다운 업데이트
+            const select = document.getElementById('siteSelect');
+            const option = document.createElement('option');
+            option.value = name;
+            option.textContent = name;
+            select.appendChild(option);
+
+            loadSitesForSettings();
+            saveDataToStorage();
+            showToast('현장이 추가되었습니다.');
+        }
+
+        function removeSite(index) {
+            if (confirm('이 현장을 삭제하시겠습니까?')) {
+                const siteName = sites[index];
+                sites.splice(index, 1);
+
+                // 드롭다운 업데이트
+                const select = document.getElementById('siteSelect');
+                const option = Array.from(select.options).find(opt => opt.value === siteName);
+                if (option) option.remove();
+
+                loadSitesForSettings();
+                saveDataToStorage();
+                showToast('현장이 삭제되었습니다.');
+            }
+        }
+
+        function clearAllData() {
+            if (confirm('정말 모든 데이터를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.')) {
+                if (confirm('마지막 확인: 모든 점검 기록이 삭제됩니다.')) {
+                    allRecords = [];
+                    saveDataToStorage();
+                    updateAdminDashboard();
+                    showToast('모든 데이터가 삭제되었습니다.');
+                }
+            }
+        }
+
+        // ============ 로컬 스토리지 ============
+        function saveDataToStorage() {
+            localStorage.setItem('landscape_records', JSON.stringify(allRecords));
+            localStorage.setItem('landscape_sites', JSON.stringify(sites));
+        }
+
+        function loadDataFromStorage() {
+            const records = localStorage.getItem('landscape_records');
+            const storedSites = localStorage.getItem('landscape_sites');
+
+            if (records) {
+                allRecords = JSON.parse(records);
+            }
+
+            if (storedSites) {
+                sites = JSON.parse(storedSites);
+            }
+        }
+
+        // ============ 유틸리티 ============
+        function showToast(message) {
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.textContent = message;
+            document.body.appendChild(toast);
+
+            setTimeout(() => {
+                toast.remove();
+            }, 3000);
+        }
+
+        function closeModal() {
+            document.getElementById('detailModal').classList.remove('active');
+            document.getElementById('successModal').classList.remove('active');
+            document.getElementById('kakaoModal').classList.remove('active');
+        }
+    </script>
+</body>
+</html>
